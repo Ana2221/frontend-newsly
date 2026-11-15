@@ -180,7 +180,13 @@ function gestorPage() {
         },
         carregando: true,
         erroEmpresas: "",
+        erroExclusaoEmpresa: "",
+        mensagemExclusaoEmpresa: "",
+        empresaEmExclusao: null,
         erroNoticias: "",
+        erroExclusaoNoticia: "",
+        mensagemExclusaoNoticia: "",
+        noticiaEmExclusao: null,
         carregandoSolicitacoes: true,
         erroSolicitacoes: "",
         mensagemSolicitacoes: "",
@@ -366,10 +372,88 @@ function gestorPage() {
             }
         },
 
+        async excluirNoticia(noticia) {
+            if (this.noticiaEmExclusao !== null) return;
+
+            this.erroExclusaoNoticia = "";
+            this.mensagemExclusaoNoticia = "";
+
+            if (!this.sessaoGestorValida) {
+                this.erroExclusaoNoticia = "Entre com uma conta de gestor para excluir notícias.";
+                return;
+            }
+            if (noticia?.id == null || String(noticia.id).trim() === "") {
+                this.erroExclusaoNoticia = "Não foi possível identificar a notícia para exclusão.";
+                return;
+            }
+
+            const confirmado = window.confirm(
+                `Deseja excluir a notícia "${noticia.titulo}"? Esta ação não pode ser desfeita.`
+            );
+            if (!confirmado) return;
+
+            this.noticiaEmExclusao = noticia.id;
+            try {
+                await api.noticias.remover(noticia.id);
+                this.noticias = this.noticias.filter(item => String(item.id) !== String(noticia.id));
+                if (String(this.noticiaEmEdicao?.id) === String(noticia.id)) {
+                    this.modalEdicaoNoticia = false;
+                    this.noticiaEmEdicao = null;
+                }
+                this.mensagemExclusaoNoticia = "Notícia excluída com sucesso.";
+            } catch (error) {
+                this.erroExclusaoNoticia = this.mensagemErro(
+                    error,
+                    "Não foi possível excluir a notícia."
+                );
+            } finally {
+                this.noticiaEmExclusao = null;
+            }
+        },
+
+        async excluirEmpresa(empresa) {
+            if (this.empresaEmExclusao !== null) return;
+
+            this.erroExclusaoEmpresa = "";
+            this.mensagemExclusaoEmpresa = "";
+
+            if (!this.sessaoGestorValida) {
+                this.erroExclusaoEmpresa = "Entre com uma conta de gestor para excluir empresas.";
+                return;
+            }
+            if (empresa?.id == null || String(empresa.id).trim() === "") {
+                this.erroExclusaoEmpresa = "Não foi possível identificar a empresa para exclusão.";
+                return;
+            }
+
+            const confirmado = window.confirm(
+                `Deseja excluir a EJ "${empresa.nome}"? Esta ação não pode ser desfeita.`
+            );
+            if (!confirmado) return;
+
+            this.empresaEmExclusao = empresa.id;
+            try {
+                await api.empresas.remover(empresa.id);
+                this.empresas = this.empresas.filter(item => String(item.id) !== String(empresa.id));
+                this.mensagemExclusaoEmpresa = "Empresa Júnior excluída com sucesso.";
+            } catch (error) {
+                this.erroExclusaoEmpresa = this.mensagemErro(
+                    error,
+                    "Não foi possível excluir a Empresa Júnior."
+                );
+            } finally {
+                this.empresaEmExclusao = null;
+            }
+        },
+
         async carregarDados() {
             this.carregando = true;
             this.erroEmpresas = "";
+            this.erroExclusaoEmpresa = "";
+            this.mensagemExclusaoEmpresa = "";
             this.erroNoticias = "";
+            this.erroExclusaoNoticia = "";
+            this.mensagemExclusaoNoticia = "";
 
             const [empresasResult, noticiasResult, solicitacoesResult] = await Promise.allSettled([
                 buscarEmpresas(),

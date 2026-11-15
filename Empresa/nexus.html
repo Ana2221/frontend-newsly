@@ -310,11 +310,11 @@
 
             <div x-show="currentTab === 'membros'" x-cloak x-init="carregarColaboradores()" x-data="{
                 search: '',
-                filterRole: 'Todos',
                 showForm: false,
                 novoMembro: '',
                 carregandoColaboradores: false,
                 erroColaboradores: '',
+                erroAdicao: '',
                 membrosAdicionados: [],
                 opcoesMembros: [],
                 colaboradoresTabela: [],
@@ -324,18 +324,8 @@
                         id: colaborador?.id ?? colaborador?.colaboradorId ?? null,
                         nome: colaborador?.nome || colaborador?.name || '',
                         email: colaborador?.email || contato.email || '',
-                        cargo: colaborador?.cargo || 'Membro',
-                        status: colaborador?.status || (colaborador?.atividade === false ? 'Inativo' : 'Pendente')
+                        cargo: colaborador?.cargo || ''
                     };
-                },
-                getStatusClass(status) {
-                    const map = {
-                        'Aceito': 'bg-green-50 text-green-700',
-                        'Pendente': 'bg-yellow-50 text-yellow-700',
-                        'Expirado': 'bg-red-50 text-red-700',
-                        'Rejeitado': 'bg-gray-100 text-gray-700'
-                    };
-                    return map[status] || 'bg-gray-100 text-gray-700';
                 },
                 async carregarColaboradores() {
                     this.carregandoColaboradores = true;
@@ -381,19 +371,7 @@
                     } catch (error) {
                         console.error('Falha ao enviar colaboradores:', error);
                     }
-                        
                     }
-                
-                },
-                buscaPorEmailOuNome(value) {
-                    const termo = (value || '').trim().toLowerCase();
-                    if (!termo) return true;
-
-                    return this.opcoesMembros.some(colaborador => {
-                        const nome = (colaborador.nome || '').toLowerCase();
-                        const email = (colaborador.email || '').toLowerCase();
-                        return nome.includes(termo) || email.includes(termo);
-                    });
                 },
                 adicionarMembro() {
                     const valor = this.novoMembro.trim();
@@ -403,18 +381,18 @@
                     const colaboradorEncontrado = this.opcoesMembros.find(colaborador => {
                         const nome = (colaborador.nome || '').toLowerCase();
                         const email = (colaborador.email || '').toLowerCase();
-                        return nome === termo || email === termo || nome.includes(termo) || email.includes(termo);
+                        return nome === termo || email === termo;
                     });
-
-                    const novoColaborador = colaboradorEncontrado
-                        ? { ...colaboradorEncontrado }
-                        : {
-                            id: null,
-                            nome: valor,
-                            email: '',
-                            cargo: 'Membro',
-                            status: 'Pendente'
-                        };
+                    if (
+                        !colaboradorEncontrado ||
+                        colaboradorEncontrado.id == null ||
+                        String(colaboradorEncontrado.id).trim() === ''
+                    ) {
+                        this.erroAdicao = 'Selecione um membro cadastrado na lista.';
+                        return;
+                    }
+                    this.erroAdicao = '';
+                    const novoColaborador = { ...colaboradorEncontrado };
 
                     const jaExiste = this.membrosAdicionados.some(item => {
                         const nomeIgual = (item.nome || '').toLowerCase() === (novoColaborador.nome || '').toLowerCase();
@@ -467,16 +445,18 @@
                             <label for="membroSelect" class="block text-sm font-medium text-gray-700 mb-1">Nome ou
                                 e-mail do membro</label>
                             <input id="membroSelect" list="lista-membros" x-model="novoMembro" type="text"
+                                @input="erroAdicao = ''"
                                 placeholder="Digite ou selecione nome ou e-mail"
                                 class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent">
                             <datalist id="lista-membros">
                                 <template x-for="colaborador in opcoesMembros"
                                     :key="colaborador.email || colaborador.nome">
                                     <option :value="colaborador.email || colaborador.nome"
-                                        :label="(colaborador.nome || 'Colaborador') + ' - ' + (colaborador.email || 'Sem e-mail')">
+                                        :label="colaborador.nome && colaborador.email ? colaborador.nome + ' - ' + colaborador.email : (colaborador.nome || colaborador.email)">
                                     </option>
                                 </template>
                             </datalist>
+                            <p x-show="erroAdicao" x-text="erroAdicao" class="mt-1 text-sm text-red-600" role="alert"></p>
                         </div>
 
                         <div class="flex justify-end gap-3">
@@ -502,7 +482,7 @@
                                 :key="(membro.email || membro.nome) + '-' + index">
                                 <span
                                     class="inline-flex items-center gap-2 bg-indigo-50 text-indigo-700 px-3 py-1.5 rounded-full text-sm font-medium">
-                                    <span x-text="membro.nome || membro.email || 'Colaborador'"></span>
+                                    <span x-text="membro.nome || membro.email"></span>
                                     <button type="button" @click="removerMembro(index)"
                                         class="text-indigo-600 hover:text-indigo-900">×</button>
                                 </span>
@@ -513,17 +493,9 @@
 
                 <div
                     class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm mb-6 flex flex-col md:flex-row gap-4 items-center justify-between">
-                    <div class="flex flex-wrap gap-2 w-full md:w-auto">
-                        <template
-                            x-for="role in ['Todos', 'Presidente', 'Vice-presidente', 'Diretor', 'Assessor', 'Trainee']">
-                            <button @click="filterRole = role"
-                                :class="filterRole === role ? 'bg-[#4f46e5] text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
-                                class="text-xs font-medium px-3 py-1.5 rounded-full transition-colors" x-text="role">
-                            </button>
-                        </template>
-                    </div>
                     <div class="w-full md:w-72 relative">
-                        <input type="text" x-model="search" placeholder="Buscar membros..."
+                        <label for="buscar-membros" class="sr-only">Buscar membros</label>
+                        <input id="buscar-membros" type="text" x-model="search" placeholder="Buscar membros..."
                             class="w-full pl-9 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent">
                         <svg class="w-4 h-4 text-gray-400 absolute left-3 top-3" fill="none" stroke="currentColor"
                             stroke-width="2" viewBox="0 0 24 24">
@@ -550,33 +522,25 @@
                                 <th class="p-4">Nome</th>
                                 <th class="p-4">Cargo</th>
                                 <th class="p-4">E-mail</th>
-                                <th class="p-4">Status</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-100 text-sm">
-                            <template x-for="colaborador in colaboradoresTabela.filter(item => searchMatches(item) && (filterRole === 'Todos' || item.cargo === filterRole))" :key="colaborador.id || colaborador.email || colaborador.nome">
+                            <template x-for="colaborador in colaboradoresTabela.filter(item => searchMatches(item))" :key="colaborador.id || colaborador.email || colaborador.nome">
                                 <tr class="hover:bg-gray-50/70">
                                     <td class="p-4 flex items-center gap-3">
                                         <div
                                             class="w-9 h-9 bg-indigo-100 text-indigo-700 font-bold rounded-full flex items-center justify-center"
-                                            x-text="(colaborador.nome || 'C').charAt(0).toUpperCase()">
+                                            x-text="(colaborador.nome || '').charAt(0).toUpperCase()">
                                         </div>
-                                        <span class="font-medium text-gray-900" x-text="colaborador.nome || 'Colaborador'"></span>
+                                        <span class="font-medium text-gray-900" x-text="colaborador.nome"></span>
                                     </td>
-                                    <td class="p-4 text-gray-600" x-text="colaborador.cargo || 'Membro'"></td>
-                                    <td class="p-4 text-gray-500" x-text="colaborador.email || 'Sem e-mail'"></td>
-                                    <td class="p-4">
-                                        <span
-                                            class="px-2.5 py-1 rounded-full text-xs font-medium"
-                                            :class="getStatusClass(colaborador.status || 'Pendente')"
-                                            x-text="colaborador.status || 'Pendente'">
-                                        </span>
-                                    </td>
+                                    <td class="p-4 text-gray-600" x-text="colaborador.cargo || '—'"></td>
+                                    <td class="p-4 text-gray-500" x-text="colaborador.email || '—'"></td>
                                 </tr>
                             </template>
 
-                            <tr x-show="!carregandoColaboradores && !erroColaboradores && colaboradoresTabela.filter(item => searchMatches(item) && (filterRole === 'Todos' || item.cargo === filterRole)).length === 0">
-                                <td colspan="4" class="p-8 text-center text-sm text-gray-500">
+                            <tr x-show="!carregandoColaboradores && !erroColaboradores && colaboradoresTabela.filter(item => searchMatches(item)).length === 0">
+                                <td colspan="3" class="p-8 text-center text-sm text-gray-500">
                                     Nenhum colaborador encontrado.
                                 </td>
                             </tr>
@@ -1504,4 +1468,4 @@
     <script src="../script/carregar.js"></script>
 </body>
 
-</html>a
+</html>
